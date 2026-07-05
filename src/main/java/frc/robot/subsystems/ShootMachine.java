@@ -64,7 +64,8 @@ public class ShootMachine extends StateMachineBase<ShootMachine.ShootState> {
             shooter.autoVelocity(false)
         ));
         addEdge(PREPARE_HUB, HUB, Commands.sequence(
-            indexer.setVelocityCmd(PositionsConstants.Indexer.kIndex.get())
+            indexer.setVelocityCmd(PositionsConstants.Indexer.kIndex.get()),
+            accelerator.setVelocityCmd(PositionsConstants.Accelerator.kAccelerate.get())
         ));
         addStateCommand(HUB, Commands.parallel(
             shooter.autoVelocity(false),
@@ -86,7 +87,8 @@ public class ShootMachine extends StateMachineBase<ShootMachine.ShootState> {
             shooter.autoVelocity(true)
         ));
         addEdge(PREPARE_DELIVERY, DELIVERY, Commands.sequence(
-            indexer.setVelocityCmd(PositionsConstants.Indexer.kIndex.get())
+            indexer.setVelocityCmd(PositionsConstants.Indexer.kIndex.get()),
+            accelerator.setVelocityCmd(PositionsConstants.Accelerator.kAccelerate.get())
         ));
         addStateCommand(DELIVERY, Commands.parallel(
             shooter.autoVelocity(true),

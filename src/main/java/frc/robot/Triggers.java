@@ -75,7 +75,13 @@ public class Triggers {
 
         driverController.povRight().onTrue(notTest(Commands.runOnce(() -> RobotContainer.resetStatemachines(true))));
 
-        driverController.L2().onTrue(notTest(RobotContainer.getShootMachine().changeStateCommand(ShootMachine.ShootState.HUB)));
+        driverController.L2().onTrue(notTest(Commands.runOnce(() -> {
+            ShootMachine shoot = RobotContainer.getShootMachine();
+            if (shoot.getCurrentState() == ShootMachine.ShootState.PREPARE_HUB)
+                shoot.changeState(ShootMachine.ShootState.HUB);
+            else if (shoot.getCurrentState() == ShootMachine.ShootState.PREPARE_DELIVERY)
+                shoot.changeState(ShootMachine.ShootState.DELIVERY);
+        })));
 
 
 

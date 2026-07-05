@@ -216,7 +216,7 @@ public class SubsystemConstants {
         kSwerve.limits.discretizeFactor = 2.75;
 
         /* Modules */
-        double wheelRadius = 0.0495;
+        double wheelRadius = 0.049;
         kSwerve.modules.openLoop = GeneralConstants.kRobotMode.isSim();
         kSwerve.modules.driveMotorConstants = new ControllerConstants();
         kSwerve.modules.driveMotorConstants.real.base.statorCurrentLimit = 100;
@@ -249,9 +249,9 @@ public class SubsystemConstants {
             );
         }
 
-        kSwerve.modules.moduleConstants[0].CANCoderOffset = -0.294189;
-        kSwerve.modules.moduleConstants[1].CANCoderOffset = -0.472412;
-        kSwerve.modules.moduleConstants[2].CANCoderOffset = -0.274170;
+        kSwerve.modules.moduleConstants[0].CANCoderOffset = -0.293213;
+        kSwerve.modules.moduleConstants[1].CANCoderOffset = -0.470947;
+        kSwerve.modules.moduleConstants[2].CANCoderOffset = -0.270996;
         kSwerve.modules.moduleConstants[3].CANCoderOffset = 0.481934;
 
         /* Gyro */
