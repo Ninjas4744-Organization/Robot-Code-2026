@@ -177,6 +177,10 @@ public class IntakeRail extends StateMachineBase<IntakeRail.IntakeRailState> {
         return Commands.runOnce(() -> setPosition(position));
     }
 
+    public void setEncoder(double position) {
+        io.setEncoder(position);
+    }
+
     public void stop() {
         if (!enabled)
             return;

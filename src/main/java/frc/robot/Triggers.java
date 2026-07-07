@@ -96,12 +96,16 @@ public class Triggers {
 
         operatorController.povRight().onTrue(notTest(Commands.runOnce(() -> RobotContainer.resetStatemachines(true))));
 
-        operatorController.circle().onTrue(Commands.runOnce(() -> RobotContainer.getShootMachine().saveOuttakeBack()));
+        operatorController.circle().onTrue(notTest(Commands.runOnce(() -> RobotContainer.getShootMachine().saveOuttakeBack())));
 
-        operatorController.square().onTrue(Commands.sequence(
-            RobotContainer.getIntakeRail().changeStateForceCommand(IntakeRail.IntakeRailState.SAVE_OPEN),
-            RobotContainer.getIntake().changeStateForceCommand(Intake.IntakeStates.SAVE_OUTTAKE)
-        ));
+//        operatorController.square().onTrue(Commands.sequence(
+//            RobotContainer.getIntakeRail().changeStateForceCommand(IntakeRail.IntakeRailState.SAVE_OPEN),
+//            RobotContainer.getIntake().changeStateForceCommand(Intake.IntakeStates.SAVE_OUTTAKE)
+//        ));
+
+        operatorController.square().onTrue(notTest(Commands.runOnce(() -> {
+            RobotContainer.getIntakeRail().setEncoder(PositionsConstants.IntakeRail.kOpen.get());
+        })));
     }
 
     private static Command inTest(Command command) {

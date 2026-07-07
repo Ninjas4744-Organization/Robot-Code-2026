@@ -100,7 +100,7 @@
       "minWaypointRelativePos": 2.6,
       "maxWaypointRelativePos": 3.4000000000000004,
       "constraints": {
-        "maxVelocity": 2.0,
+        "maxVelocity": 2.5,
         "maxAcceleration": 6.5,
         "maxAngularVelocity": 500.0,
         "maxAngularAcceleration": 1200.0,
