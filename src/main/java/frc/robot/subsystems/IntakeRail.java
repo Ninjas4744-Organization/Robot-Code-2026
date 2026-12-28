@@ -1,43 +1,30 @@
 package frc.robot.subsystems;
 
+import static edu.wpi.first.units.Units.Seconds;
+import frc.robot.States;
+import frc.lib.NinjasLib.statemachine.StateMachineBase;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
+import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.lib.NinjasLib.commands.LoopCommand;
 import frc.lib.NinjasLib.controllers.Controller;
 import frc.lib.NinjasLib.controllers.ControllerIOInputsAutoLogged;
-import frc.lib.NinjasLib.statemachine.StateMachineBase;
 import frc.lib.NinjasLib.subsystem.IO;
 import frc.robot.constants.GeneralConstants;
 import frc.robot.constants.PositionsConstants;
 import frc.robot.constants.SubsystemConstants;
 import org.littletonrobotics.junction.Logger;
 
-import java.util.List;
+import static frc.robot.States.*;
 
-import static edu.wpi.first.units.Units.Seconds;
-import static frc.robot.subsystems.IntakeRail.IntakeRailState.*;
-
-public class IntakeRail extends StateMachineBase<IntakeRail.IntakeRailState> {
-    public enum IntakeRailState {
-        UNKNOWN,
-        RESET,
-        CLOSED,
-        OPENED,
-        AUTO_OPENED,
-        HARD_PUMPING,
-        SOFT_PUMPING,
-        SAVE_OPEN,
-    }
-
+public class IntakeRail extends SubsystemBase implements StateSubsystem {
     private IO.All<ControllerIOInputsAutoLogged> io;
     private final ControllerIOInputsAutoLogged inputs = new ControllerIOInputsAutoLogged();
     private boolean enabled;
+    private boolean pumpRequested;
 
     public IntakeRail(boolean enabled) {
-        super(IntakeRailState.class);
-        currentState = UNKNOWN;
-
         this.enabled = enabled;
 
         if (enabled) {
@@ -59,43 +46,33 @@ public class IntakeRail extends StateMachineBase<IntakeRail.IntakeRailState> {
 
         io.updateInputs(inputs);
         Logger.processInputs("Intake Rail", inputs);
-
-        super.periodic();
     }
 
-    @Override
-    protected void define() {
-        addOmniEdge(RESET, () -> Commands.sequence(
-            setPercentCmd(-0.25),
-            Commands.waitUntil(this::isReset),
-            Commands.waitSeconds(0.2),
-            setPositionCmd(PositionsConstants.IntakeRail.kOpen.get()),
-            Commands.waitUntil(this::atGoalUp)
-        ));
+    /** Drives into the closed limit switch */
+    public Command home() {
+        return setPercentCmd(-0.25);
+    }
 
-        addEdge(RESET, OPENED);
+    public Command open() {
+        return Commands.runOnce(() -> setPosition(PositionsConstants.IntakeRail.kOpen.get()));
+    }
 
-        addEdge(OPENED, CLOSED, Commands.sequence(
-            setPositionCmd(PositionsConstants.IntakeRail.kClose.get()),
-            Commands.waitUntil(this::atGoalDown)
-        ));
+    public Command close() {
+        return Commands.runOnce(() -> setPosition(PositionsConstants.IntakeRail.kClose.get()));
+    }
 
-        addEdge(List.of(CLOSED, HARD_PUMPING, SOFT_PUMPING, SAVE_OPEN), OPENED, () -> Commands.sequence(
-            setPositionCmd(PositionsConstants.IntakeRail.kOpen.get()),
-            Commands.waitUntil(this::atGoalUp)
-        ));
-
-        addEdge(CLOSED, AUTO_OPENED, Commands.sequence(
-            Commands.runOnce(() -> io.resetVirtualLimits()),
+    /** Opening at the start of a match */
+    public Command deploy() {
+        return Commands.sequence(
+            Commands.runOnce(this::resetVirtualLimits),
             Commands.waitSeconds(0.5),
-            setPositionCmd(PositionsConstants.IntakeRail.kOpen.get()),
-            Commands.waitUntil(this::atGoalUp)
-        ));
-        addEdge(AUTO_OPENED, OPENED);
+            open()
+        );
+    }
 
-
-
-        addEdge(List.of(OPENED, SOFT_PUMPING), HARD_PUMPING, () -> Commands.sequence(
+    /** Pumps three times, then stays low */
+    public Command hardPump() {
+        return Commands.sequence(
             new LoopCommand(
                 Commands.sequence(
                     setPercentCmd(0.25),
@@ -107,45 +84,45 @@ public class IntakeRail extends StateMachineBase<IntakeRail.IntakeRailState> {
                 ),
                 3
             ),
-            setPositionCmd(PositionsConstants.IntakeRail.kHardPumpLowThresh.get())
-        ));
+            Commands.runOnce(() -> setPosition(PositionsConstants.IntakeRail.kHardPumpLowThresh.get()))
+        );
+    }
 
-        addEdge(List.of(OPENED, HARD_PUMPING), SOFT_PUMPING);
-
-        addStateCommand(SOFT_PUMPING, Commands.repeatingSequence(
+    /** Never finishes */
+    public Command softPump() {
+        return Commands.repeatingSequence(
             setPercentCmd(0.15),
             Commands.waitUntil(() -> getPosition() > PositionsConstants.IntakeRail.kSoftPumpHighThresh.get())
                 .withTimeout(0.7),
             setPercentCmd(-0.15),
             Commands.waitUntil(() -> getPosition() < PositionsConstants.IntakeRail.kSoftPumpLowThresh.get() || isReset())
                 .withTimeout(0.7)
-        ));
+        );
+    }
 
-        addEdge(List.of(CLOSED, OPENED, HARD_PUMPING, SOFT_PUMPING, RESET), SAVE_OPEN, () -> Commands.sequence(
-            setPercentCmd(0.25)
-        ));
-
-
-
-        addStateEnd(RESET, () -> true, OPENED);
-
-        addStateEnd(HARD_PUMPING, () -> DriverStation.isTeleopEnabled(), SOFT_PUMPING);
-
-        addStateEnd(SAVE_OPEN, Seconds.of(0.5), RESET);
-
-        addStateEnd(AUTO_OPENED, () -> true, OPENED);
+    public boolean isHomed() {
+        return isReset();
     }
 
     private boolean isReset() {
         return !enabled || inputs.LimitSwitches[0];
     }
 
-    private boolean atGoalUp() {
-        return !enabled || inputs.AtGoal || inputs.LimitSwitches[1];
+    public boolean isOpen() {
+        return !enabled || inputs.LimitSwitches[1] || isNear(PositionsConstants.IntakeRail.kOpen.get());
     }
 
-    private boolean atGoalDown() {
-        return !enabled || inputs.AtGoal || inputs.LimitSwitches[0];
+    public boolean isClosed() {
+        return !enabled || inputs.LimitSwitches[0] || isNear(PositionsConstants.IntakeRail.kClose.get());
+    }
+
+    private boolean isNear(double position) {
+        return Math.abs(inputs.Position - position) < SubsystemConstants.kIntakeRail.real.control.positionGoalTolerance;
+    }
+
+    private void resetVirtualLimits() {
+        if (enabled)
+            io.resetVirtualLimits();
     }
 
     public void setPercent(double percent) {
@@ -173,10 +150,6 @@ public class IntakeRail extends StateMachineBase<IntakeRail.IntakeRailState> {
         io.setPosition(position);
     }
 
-    private Command setPositionCmd(double position) {
-        return Commands.runOnce(() -> setPosition(position));
-    }
-
     public void setEncoder(double position) {
         io.setEncoder(position);
     }
@@ -190,5 +163,64 @@ public class IntakeRail extends StateMachineBase<IntakeRail.IntakeRailState> {
 
     public Command stopCmd() {
         return Commands.runOnce(this::stop);
+    }
+
+    @Override
+    public void defineStates(StateMachineBase<States> machine) {
+        machine.addStateCommand(RESET, home());
+        machine.addAtState(RESET, this::isHomed);
+        // Keep pushing into the switch a bit after it clicks
+        machine.addStateEnd(RESET, Seconds.of(0.2), INTAKE);
+
+        machine.addStateCommand(DEPLOY, deploy());
+        machine.addStateEnd(DEPLOY, this::isOpen, INTAKE);
+
+        machine.addStateCommand(CLOSED, close());
+        machine.addAtState(CLOSED, this::isClosed);
+
+        machine.addStateCommand(IDLE, open());
+        machine.addStateCommand(INTAKE, open());
+        machine.addStateCommand(SNAP_ANGLE, open());
+        machine.addStateCommand(UNJAM, open());
+        machine.addStateCommand(REVERSE_BALLS, open());
+
+        machine.addStateCommand(PREPARE_HUB, pumpOnRequest());
+        machine.addStateCommand(PREPARE_DELIVERY, pumpOnRequest());
+        machine.addStateCommand(HUB, pumpWhileShooting());
+        machine.addStateCommand(DELIVERY, pumpWhileShooting());
+        machine.addStateCommand(UNJAM_HUB, softPump());
+        machine.addStateCommand(UNJAM_DELIVERY, softPump());
+    }
+
+    /** Hard pump the next time the current state allows it */
+    public void requestPump() {
+        pumpRequested = true;
+    }
+
+    public void clearPumpRequest() {
+        pumpRequested = false;
+    }
+
+    private Command pumpOnRequest() {
+        return Commands.sequence(
+            open(),
+            Commands.waitUntil(() -> pumpRequested),
+            Commands.runOnce(this::clearPumpRequest),
+            hardPump()
+        );
+    }
+
+    /** Soft pumps while shooting, with a hard pump whenever asked to */
+    private Command pumpWhileShooting() {
+        return Commands.sequence(
+            open(),
+            Commands.waitSeconds(0.8).until(() -> pumpRequested),
+            Commands.sequence(
+                softPump().until(() -> pumpRequested),
+                Commands.runOnce(this::clearPumpRequest),
+                hardPump(),
+                Commands.waitUntil(DriverStation::isTeleopEnabled)
+            ).repeatedly()
+        );
     }
 }

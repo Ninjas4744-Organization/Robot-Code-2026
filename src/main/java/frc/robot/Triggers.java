@@ -8,10 +8,6 @@ import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.lib.NinjasLib.loggedcontroller.LoggedCommandController;
 import frc.robot.constants.FieldConstants;
 import frc.robot.constants.PositionsConstants;
-import frc.robot.subsystems.Intake;
-import frc.robot.subsystems.IntakeRail;
-import frc.robot.subsystems.ShootMachine;
-import frc.robot.subsystems.SwerveSubsystem;
 
 public class Triggers {
     private static LoggedCommandController driverController;
@@ -35,37 +31,19 @@ public class Triggers {
     public static void configureBindings() {
         driverController.L1().onTrue(notTest(Commands.runOnce(() -> {
             RobotContainer.getSwerve().stop();
-
-            if (RobotContainer.getShootMachine().isInStates(ShootMachine.ShootState.HUB, ShootMachine.ShootState.DELIVERY))
-                RobotContainer.getShootMachine().changeState(ShootMachine.ShootState.REVERSE_BALLS);
-            else
-                RobotContainer.getShootMachine().changeState(ShootMachine.ShootState.IDLE);
-
-            RobotContainer.getIntake().changeState(Intake.IntakeStates.INTAKE);
-            RobotContainer.getIntakeRail().changeStateForce(IntakeRail.IntakeRailState.OPENED);
+            RobotContainer.stopShooting();
         })));
 
-        driverController.R2().onTrue(notTest(Commands.either(
-            Commands.runOnce(() -> {
-                switch (RobotState.getShootingMode()) {
-                    case HUB:
-                        RobotContainer.getShootMachine().changeState(ShootMachine.ShootState.PREPARE_HUB);
-                        break;
+        driverController.R2().onTrue(notTest(Commands.runOnce(() -> {
+            if (RobotContainer.isShooting())
+                RobotContainer.requestPump();
+            else
+                RobotContainer.shoot(RobotState.getShootingMode());
+        })));
 
-                    case DELIVERY:
-                        RobotContainer.getShootMachine().changeState(ShootMachine.ShootState.PREPARE_DELIVERY);
-                        break;
-                }
-                RobotContainer.getIntake().changeState(Intake.IntakeStates.INTAKE);
-            }),
-            RobotContainer.getIntakeRail().changeStateCommand(IntakeRail.IntakeRailState.HARD_PUMPING),
-            () -> !RobotContainer.getShootMachine().isInStates(ShootMachine.ShootState.HUB, ShootMachine.ShootState.PREPARE_HUB, ShootMachine.ShootState.PREPARE_DELIVERY, ShootMachine.ShootState.DELIVERY)
+        driverController.R3().onTrue(notTest(Commands.runOnce(() ->
+            RobotContainer.getStateMachine().changeState(States.SNAP_ANGLE)
         )));
-
-        driverController.R3().onTrue(notTest(
-            RobotContainer.getSwerve().changeStateCommand(SwerveSubsystem.SwerveState.SNAP_ANGLE)
-            .onlyIf(() -> RobotContainer.getShootMachine().getCurrentState() == ShootMachine.ShootState.IDLE)
-        ));
 
         driverController.cross().onTrue(notTest(Commands.runOnce(() -> RobotState.setShootingMode(ShootingMode.HUB))));
         driverController.square().onTrue(notTest(Commands.runOnce(() -> RobotState.setShootingMode(ShootingMode.DELIVERY))));
@@ -75,13 +53,7 @@ public class Triggers {
 
         driverController.povRight().onTrue(notTest(Commands.runOnce(() -> RobotContainer.resetStatemachines(true))));
 
-        driverController.L2().onTrue(notTest(Commands.runOnce(() -> {
-            ShootMachine shoot = RobotContainer.getShootMachine();
-            if (shoot.getCurrentState() == ShootMachine.ShootState.PREPARE_HUB)
-                shoot.changeState(ShootMachine.ShootState.HUB);
-            else if (shoot.getCurrentState() == ShootMachine.ShootState.PREPARE_DELIVERY)
-                shoot.changeState(ShootMachine.ShootState.DELIVERY);
-        })));
+        driverController.L2().onTrue(notTest(Commands.runOnce(() -> RobotContainer.shootNow())));
 
 
 
@@ -89,19 +61,14 @@ public class Triggers {
             () -> RobotContainer.getIntakeRail().setPercent(0.5),
             () -> RobotContainer.getIntakeRail().setPercent(0)
         )));
-        operatorController.cross().onTrue(notTest(RobotContainer.getIntakeRail().changeStateForceCommand(IntakeRail.IntakeRailState.CLOSED)));
+        operatorController.cross().onTrue(notTest(Commands.runOnce(() -> RobotContainer.getStateMachine().changeStateForce(States.CLOSED))));
 
-        operatorController.R1().onTrue(notTest(RobotContainer.getIntake().changeStateCommand(Intake.IntakeStates.INTAKE)));
-        operatorController.L1().onTrue(notTest(RobotContainer.getIntake().changeStateCommand(Intake.IntakeStates.IDLE)));
+        operatorController.R1().onTrue(notTest(Commands.runOnce(() -> RobotContainer.getStateMachine().changeState(States.INTAKE))));
+        operatorController.L1().onTrue(notTest(Commands.runOnce(() -> RobotContainer.getStateMachine().changeState(States.IDLE))));
 
         operatorController.povRight().onTrue(notTest(Commands.runOnce(() -> RobotContainer.resetStatemachines(true))));
 
-        operatorController.circle().onTrue(notTest(Commands.runOnce(() -> RobotContainer.getShootMachine().saveOuttakeBack())));
-
-//        operatorController.square().onTrue(Commands.sequence(
-//            RobotContainer.getIntakeRail().changeStateForceCommand(IntakeRail.IntakeRailState.SAVE_OPEN),
-//            RobotContainer.getIntake().changeStateForceCommand(Intake.IntakeStates.SAVE_OUTTAKE)
-//        ));
+        operatorController.circle().onTrue(notTest(Commands.runOnce(() -> RobotContainer.unjam())));
 
         operatorController.square().onTrue(notTest(Commands.runOnce(() -> {
             RobotContainer.getIntakeRail().setEncoder(PositionsConstants.IntakeRail.kOpen.get());

@@ -1,28 +1,21 @@
 package frc.robot.subsystems;
 
+import frc.robot.States;
+import frc.lib.NinjasLib.statemachine.StateMachineBase;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
+import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.lib.NinjasLib.controllers.Controller;
 import frc.lib.NinjasLib.controllers.ControllerIOInputsAutoLogged;
-import frc.lib.NinjasLib.statemachine.StateMachineBase;
 import frc.lib.NinjasLib.subsystem.IO;
 import frc.robot.constants.GeneralConstants;
 import frc.robot.constants.PositionsConstants;
 import frc.robot.constants.SubsystemConstants;
 import org.littletonrobotics.junction.Logger;
 
-import java.util.List;
+import static frc.robot.States.*;
 
-import static edu.wpi.first.units.Units.Seconds;
-import static frc.robot.subsystems.Intake.IntakeStates.*;
-
-public class Intake extends StateMachineBase<Intake.IntakeStates> {
-    public enum IntakeStates {
-        IDLE,
-        INTAKE,
-        SAVE_OUTTAKE
-    }
-
+public class Intake extends SubsystemBase implements StateSubsystem {
     private IO.All<ControllerIOInputsAutoLogged> io;
     private final ControllerIOInputsAutoLogged inputs = new ControllerIOInputsAutoLogged();
     private boolean enabled;
@@ -32,9 +25,6 @@ public class Intake extends StateMachineBase<Intake.IntakeStates> {
     private static final int kHighCurrentThresholdFrames = 6;
 
     public Intake(boolean enabled) {
-        super(IntakeStates.class);
-        currentState = IDLE;
-
         this.enabled = enabled;
 
         if (enabled) {
@@ -53,31 +43,26 @@ public class Intake extends StateMachineBase<Intake.IntakeStates> {
 
         io.periodic();
 
-        if (Math.abs(inputs.StatorCurrent) >= kHighCurrentThreshold && currentState == INTAKE) {
+        if (Math.abs(inputs.StatorCurrent) >= kHighCurrentThreshold)
             highCurrentFrames++;
-            if (highCurrentFrames >= kHighCurrentThresholdFrames) {
-                highCurrentFrames = 0;
-                changeStateForce(SAVE_OUTTAKE);
-            }
-        } else {
+        else
             highCurrentFrames = 0;
-        }
 
         io.updateInputs(inputs);
         Logger.processInputs("Intake", inputs);
-
-        super.periodic();
     }
 
-    @Override
-    protected void define() {
-        addEdge(List.of(IDLE, SAVE_OUTTAKE), INTAKE, () -> setVelocityCmd(PositionsConstants.Intake.kIntake.get()));
-
-        addEdge(INTAKE, IDLE, stopCmd());
-
-        addEdge(INTAKE, SAVE_OUTTAKE, setVelocityCmd(PositionsConstants.Intake.kOuttake.get()));
-
-        addStateEnd(SAVE_OUTTAKE, Seconds.of(0.1), INTAKE);
+    /** Runs the intake, spitting out for a moment whenever it jams. Never finishes. */
+    public Command collect() {
+        return Commands.sequence(
+            Commands.runOnce(() -> {
+                highCurrentFrames = 0;
+                setVelocity(PositionsConstants.Intake.kIntake.get());
+            }),
+            Commands.waitUntil(() -> highCurrentFrames >= kHighCurrentThresholdFrames),
+            setVelocityCmd(PositionsConstants.Intake.kOuttake.get()),
+            Commands.waitSeconds(0.1)
+        ).repeatedly();
     }
 
     public void setVelocity(double velocity) {
@@ -107,5 +92,24 @@ public class Intake extends StateMachineBase<Intake.IntakeStates> {
 
     public Command stopCmd() {
         return Commands.runOnce(this::stop);
+    }
+
+    @Override
+    public void defineStates(StateMachineBase<States> machine) {
+        machine.addStateCommand(IDLE, stopCmd());
+
+        machine.addStateCommand(RESET, collect());
+        machine.addStateCommand(DEPLOY, collect());
+        machine.addStateCommand(INTAKE, collect());
+        machine.addStateCommand(CLOSED, collect());
+        machine.addStateCommand(SNAP_ANGLE, collect());
+        machine.addStateCommand(PREPARE_HUB, collect());
+        machine.addStateCommand(HUB, collect());
+        machine.addStateCommand(UNJAM_HUB, collect());
+        machine.addStateCommand(PREPARE_DELIVERY, collect());
+        machine.addStateCommand(DELIVERY, collect());
+        machine.addStateCommand(UNJAM_DELIVERY, collect());
+        machine.addStateCommand(UNJAM, collect());
+        machine.addStateCommand(REVERSE_BALLS, collect());
     }
 }

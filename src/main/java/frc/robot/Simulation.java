@@ -6,7 +6,6 @@ import edu.wpi.first.math.geometry.Translation2d;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import edu.wpi.first.wpilibj2.command.Commands;
 import frc.lib.NinjasLib.swerve.Swerve;
-import frc.robot.subsystems.ShootMachine;
 import org.ironmaple.simulation.SimulatedArena;
 import org.ironmaple.simulation.gamepieces.GamePieceOnFieldSimulation;
 import org.ironmaple.simulation.gamepieces.GamePieceProjectile;
@@ -57,7 +56,7 @@ public class Simulation {
         spawnBalls();
 
         CommandScheduler.getInstance().schedule(Commands.runOnce(() -> {
-            if (ballsCollected > 0 && RobotContainer.getShootMachine().isInStates(ShootMachine.ShootState.HUB, ShootMachine.ShootState.DELIVERY)) {
+            if (ballsCollected > 0 && RobotContainer.isFeeding()) {
                 ballsCollected--;
                 Logger.recordOutput("Simulation/Balls Collected", ballsCollected);
 

@@ -1,13 +1,15 @@
 package frc.robot.subsystems;
 
+import frc.robot.States;
+import frc.lib.NinjasLib.statemachine.StateMachineBase;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.geometry.*;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
+import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.lib.NinjasLib.DerivativeCalculator2d;
-import frc.lib.NinjasLib.statemachine.StateMachineBase;
 import frc.lib.NinjasLib.swerve.Swerve;
 import frc.lib.NinjasLib.swerve.SwerveController;
 import frc.lib.NinjasLib.swerve.SwerveSpeeds;
@@ -21,19 +23,9 @@ import org.littletonrobotics.junction.Logger;
 
 import java.util.function.DoubleSupplier;
 
-import static frc.robot.subsystems.SwerveSubsystem.SwerveState.*;
+import static frc.robot.States.*;
 
-public class SwerveSubsystem extends StateMachineBase<SwerveSubsystem.SwerveState> {
-    public enum SwerveState {
-        UNKNOWN,
-        DRIVER,
-        AUTO,
-        LOOK_HUB,
-        DELIVERY,
-        SNAP_ANGLE,
-        AUTO_TRENCH,
-    }
-
+public class SwerveSubsystem extends SubsystemBase implements StateSubsystem {
     private DoubleSupplier driverLeftX, driverLeftY, driverRightX, driverRightY;
     private SwerveSpeeds autoInput;
     private Pose2d target = new Pose2d();
@@ -44,9 +36,6 @@ public class SwerveSubsystem extends StateMachineBase<SwerveSubsystem.SwerveStat
     private boolean stoppedAutoTrench = false;
 
     public SwerveSubsystem(boolean enabled, boolean enabledMinimum, DoubleSupplier driverLeftX, DoubleSupplier driverLeftY, DoubleSupplier driverRightX, DoubleSupplier driverRightY) {
-        super(SwerveState.class);
-        currentState = UNKNOWN;
-
         this.enabled = enabled;
         this.driverLeftX = driverLeftX;
         this.driverLeftY = driverLeftY;
@@ -62,31 +51,24 @@ public class SwerveSubsystem extends StateMachineBase<SwerveSubsystem.SwerveStat
         }
     }
 
-    @Override
-    protected void define() {
-        addOmniEdge(DRIVER, () -> Commands.runOnce(() -> {
-            SwerveController.getInstance().setChannel("Driver");
-        }));
-        addStateCommand(DRIVER, Commands.run(() -> {
-            SwerveController.getInstance().setControl(getDriveInput(), "Driver");
-        }));
+    /** Driver control, or path following in auto */
+    public Command drive() {
+        return Commands.runOnce(() -> SwerveController.getInstance().setChannel(driveChannel()))
+            .andThen(Commands.run(() -> SwerveController.getInstance().setControl(getDriveInput(), driveChannel())));
+    }
 
+    private String driveChannel() {
+        return DriverStation.isAutonomous() ? "Auto" : "Driver";
+    }
 
-        addOmniEdge(AUTO, () -> Commands.runOnce(() -> {
-            SwerveController.getInstance().setChannel("Auto");
-        }));
-        addStateCommand(AUTO, Commands.run(() -> {
-            SwerveController.getInstance().setControl(getDriveInput(), "Auto");
-        }));
-
-
-        addOmniEdge(LOOK_HUB, () -> Commands.runOnce(() -> {
+    /** Driver translation, rotation aimed at the hub */
+    public Command lookHub() {
+        return Commands.runOnce(() -> {
             target = new Pose2d(RobotState.get().getTranslation(), ShootCalculator.getShootParams().angle());
             lastLookHubTargetAngle = target.getRotation();
             slowForShoot();
             SwerveController.getInstance().setChannel("Look Hub");
-        }));
-        addStateCommand(LOOK_HUB, Commands.run(() -> {
+        }).andThen(Commands.run(() -> {
             target = new Pose2d(RobotState.get().getTranslation(), ShootCalculator.getShootParams().angle());
 
             double FF = target.getRotation().minus(lastLookHubTargetAngle).div(0.02).times(PositionsConstants.Swerve.Hub.lookHubFF.get()).getRadians();
@@ -100,14 +82,15 @@ public class SwerveSubsystem extends StateMachineBase<SwerveSubsystem.SwerveStat
                 SwerveController.getInstance().lookAt(target.getRotation()) + FF,
                 GeneralConstants.Swerve.kDriverFieldRelative
             ), "Look Hub");
-        }).finallyDo(this::unSlow));
+        })).finallyDo(this::unSlow);
+    }
 
-
-        addOmniEdge(DELIVERY, () -> Commands.runOnce(() -> {
+    /** Driver translation, rotation aimed for delivery */
+    public Command delivery() {
+        return Commands.runOnce(() -> {
             target = new Pose2d(RobotState.get().getRobotPose().getX(), RobotState.get().getRobotPose().getY(), ShootCalculator.getShootParams().angle());
             SwerveController.getInstance().setChannel("Delivery");
-        }));
-        addStateCommand(DELIVERY, Commands.run(() -> {
+        }).andThen(Commands.run(() -> {
             target = new Pose2d(RobotState.get().getRobotPose().getX(), RobotState.get().getRobotPose().getY(), ShootCalculator.getShootParams().angle());
 
             SwerveController.getInstance().setControl(new SwerveSpeeds(
@@ -117,17 +100,18 @@ public class SwerveSubsystem extends StateMachineBase<SwerveSubsystem.SwerveStat
                 GeneralConstants.Swerve.kDriverFieldRelative
             ), "Delivery");
         }));
+    }
 
-
-        addOmniEdge(SNAP_ANGLE, () -> Commands.runOnce(() -> {
+    /** Snaps to the closest right angle */
+    public Command snapAngle() {
+        return Commands.runOnce(() -> {
             target = new Pose2d(
                 RobotState.get().getRobotPose().getX(),
                 RobotState.get().getRobotPose().getY(),
                 Rotation2d.fromDegrees(Math.round(RobotState.get().getRotation().getDegrees() / 90.0) * 90.0)
             );
             SwerveController.getInstance().setChannel("Snap Angle");
-        }));
-        addStateCommand(SNAP_ANGLE, Commands.run(() -> {
+        }).andThen(Commands.run(() -> {
             target = new Pose2d(
                 RobotState.get().getRobotPose().getX(),
                 RobotState.get().getRobotPose().getY(),
@@ -141,9 +125,11 @@ public class SwerveSubsystem extends StateMachineBase<SwerveSubsystem.SwerveStat
                 GeneralConstants.Swerve.kDriverFieldRelative
             ), "Snap Angle");
         }));
+    }
 
-
-        addOmniEdge(AUTO_TRENCH, () -> Commands.runOnce(() -> {
+    /** Helps driving through the trench */
+    public Command autoTrench() {
+        return Commands.runOnce(() -> {
             Pose2d robotPose = ShootCalculator.predict(
                 RobotState.get().getRobotPose(),
                 Swerve.getInstance().getSpeeds().getAsFieldRelative(),
@@ -161,8 +147,7 @@ public class SwerveSubsystem extends StateMachineBase<SwerveSubsystem.SwerveStat
             );
 
             SwerveController.getInstance().setChannel("Auto Trench");
-        }));
-        addStateCommand(AUTO_TRENCH, Commands.run(() -> {
+        }).andThen(Commands.run(() -> {
             Pose2d robotPose = ShootCalculator.predict(
                 RobotState.get().getRobotPose(),
                 Swerve.getInstance().getSpeeds().getAsFieldRelative(),
@@ -207,17 +192,6 @@ public class SwerveSubsystem extends StateMachineBase<SwerveSubsystem.SwerveStat
                 getDriveInput().fieldRelative
             ), "Auto Trench");
         }));
-
-
-        addStateEnd(SNAP_ANGLE, this::atGoal, DRIVER);
-
-//        addStateEnd(DRIVER,
-//            () -> (FieldConstants.atRightTrench() || FieldConstants.atLeftTrench()) && !stoppedAutoTrench,
-//        AUTO_TRENCH);
-//
-//        addStateEnd(AUTO_TRENCH,
-//            () -> !FieldConstants.atRightTrench() && !FieldConstants.atLeftTrench(),
-//            DRIVER);
     }
 
     public boolean atGoal() {
@@ -293,27 +267,13 @@ public class SwerveSubsystem extends StateMachineBase<SwerveSubsystem.SwerveStat
 
         stoppedAutoTrench = true;
 
-        if (DriverStation.isAutonomous()) {
-            forceState(AUTO);
-            SwerveController.getInstance().setChannel("Auto");
-            SwerveController.getInstance().setControl(new SwerveSpeeds(), "Auto");
-        }
-        else {
-            forceState(DRIVER);
-            SwerveController.getInstance().setChannel("Driver");
-            SwerveController.getInstance().setControl(new SwerveSpeeds(), "Driver");
-        }
+        String channel = driveChannel();
+        SwerveController.getInstance().setChannel(channel);
+        SwerveController.getInstance().setControl(new SwerveSpeeds(), channel);
     }
 
     public Command stopCmd() {
         return Commands.runOnce(this::stop);
-    }
-
-    public boolean isReset() {
-        if (!enabled)
-            return true;
-
-        return currentState == DRIVER || currentState == AUTO;
     }
 
     public void reset() {
@@ -335,10 +295,30 @@ public class SwerveSubsystem extends StateMachineBase<SwerveSubsystem.SwerveStat
         if (stoppedAutoTrench && !FieldConstants.atLeftTrench() && !FieldConstants.atRightTrench())
             stoppedAutoTrench = false;
 
-        super.periodic();
-
         Logger.recordOutput("SwerveSubsystem/Target", target);
         Logger.recordOutput("SwerveSubsystem/Delivery Target", PositionsConstants.Swerve.Delivery.getDeliveryTarget());
         Logger.recordOutput("SwerveSubsystem/At Goal", atGoal());
+    }
+
+    @Override
+    public void defineStates(StateMachineBase<States> machine) {
+        machine.addStateCommand(RESET, drive());
+        machine.addStateCommand(DEPLOY, drive());
+        machine.addStateCommand(IDLE, drive());
+        machine.addStateCommand(INTAKE, drive());
+        machine.addStateCommand(CLOSED, drive());
+        machine.addStateCommand(UNJAM, drive());
+        machine.addStateCommand(REVERSE_BALLS, drive());
+
+        machine.addStateCommand(SNAP_ANGLE, snapAngle());
+        machine.addStateEnd(SNAP_ANGLE, this::atGoal, INTAKE);
+
+        machine.addStateCommand(PREPARE_HUB, lookHub());
+        machine.addStateCommand(HUB, lookHub());
+        machine.addStateCommand(UNJAM_HUB, lookHub());
+
+        machine.addStateCommand(PREPARE_DELIVERY, delivery());
+        machine.addStateCommand(DELIVERY, delivery());
+        machine.addStateCommand(UNJAM_DELIVERY, delivery());
     }
 }

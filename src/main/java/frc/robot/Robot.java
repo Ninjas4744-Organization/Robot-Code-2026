@@ -10,9 +10,6 @@ import edu.wpi.first.wpilibj2.command.CommandScheduler;
 import frc.lib.NinjasLib.swerve.Swerve;
 import frc.robot.constants.GeneralConstants;
 import frc.robot.constants.SubsystemConstants;
-import frc.robot.subsystems.Intake;
-import frc.robot.subsystems.IntakeRail;
-import frc.robot.subsystems.ShootMachine;
 import org.littletonrobotics.junction.LogFileUtil;
 import org.littletonrobotics.junction.LoggedRobot;
 import org.littletonrobotics.junction.Logger;
@@ -141,9 +138,7 @@ public class Robot extends LoggedRobot {
         Swerve.getInstance().setMaxSkidAcceleration(SubsystemConstants.kSwerve.limits.maxSkidAcceleration);
         Swerve.getInstance().setMaxForwardAcceleration(SubsystemConstants.kSwerve.limits.maxForwardAcceleration);
 
-        RobotContainer.getShootMachine().forceState(ShootMachine.ShootState.IDLE);
-        RobotContainer.getIntakeRail().forceState(IntakeRail.IntakeRailState.CLOSED);
-        RobotContainer.getIntake().forceState(Intake.IntakeStates.IDLE);
+        RobotContainer.getStateMachine().assumeState(States.UNKNOWN);
 
         RobotContainer.getSwerve().reset();
         RobotContainer.getShooter().stop();
