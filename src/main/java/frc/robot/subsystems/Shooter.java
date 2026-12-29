@@ -2,13 +2,12 @@ package frc.robot.subsystems;
 
 import frc.robot.RobotState;
 import frc.robot.States;
-import frc.lib.NinjasLib.statemachine.StateMachineBase;
+import frc.lib.NinjasLib.statemachine.StateSubsystem;
 import frc.robot.RobotContainer;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.wpilibj.Timer;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.lib.NinjasLib.controllers.Controller;
 import frc.lib.NinjasLib.controllers.ControllerIOInputsAutoLogged;
 import frc.lib.NinjasLib.subsystem.IO;
@@ -21,12 +20,11 @@ import org.littletonrobotics.junction.Logger;
 
 import static frc.robot.States.*;
 
-public class Shooter extends SubsystemBase implements
+public class Shooter extends StateSubsystem<States> implements
         ISubsystem.Resettable,
         ISubsystem.VelocityControlled,
         ISubsystem.GoalOriented<Double>,
-        ISubsystem.Stoppable,
-        StateSubsystem
+        ISubsystem.Stoppable
 {
     private IO.All<ControllerIOInputsAutoLogged> io;
     private final ControllerIOInputsAutoLogged inputs = new ControllerIOInputsAutoLogged();
@@ -42,6 +40,20 @@ public class Shooter extends SubsystemBase implements
                 this.io = new IO.All<>(){};
             io.setup();
         }
+
+        addStateCommand(RESET, stopCmd());
+        addStateCommand(IDLE, stopCmd());
+        addStateCommand(INTAKE, stopCmd());
+        addStateCommand(CLOSED, stopCmd());
+
+        // UNJAM states have no command, so the wheel keeps its speed while the indexer backs off
+        addStateCommand(PREPARE_HUB, Commands.waitUntil(() -> RobotContainer.getSwerve().atGoal()).andThen(autoVelocity(false)));
+        addStateCommand(PREPARE_DELIVERY, Commands.waitUntil(() -> RobotContainer.getSwerve().atGoal()).andThen(autoVelocity(true)));
+        addStateCommand(HUB, autoVelocity(false));
+        addStateCommand(DELIVERY, autoVelocity(true));
+
+        addStateEnd(PREPARE_HUB, RobotState::isShootReady, HUB);
+        addStateEnd(PREPARE_DELIVERY, RobotState::isShootReady, DELIVERY);
     }
 
     @Override
@@ -148,23 +160,5 @@ public class Shooter extends SubsystemBase implements
         );
     }
 
-    @Override
-    public void defineStates(StateMachineBase<States> machine) {
-        machine.addStateCommand(RESET, stopCmd());
-        machine.addStateCommand(DEPLOY, stopCmd());
-        machine.addStateCommand(IDLE, stopCmd());
-        machine.addStateCommand(INTAKE, stopCmd());
-        machine.addStateCommand(CLOSED, stopCmd());
-        machine.addStateCommand(SNAP_ANGLE, stopCmd());
-        machine.addStateCommand(REVERSE_BALLS, stopCmd());
-
-        // UNJAM states have no command, so the wheel keeps its speed while the indexer backs off
-        machine.addStateCommand(PREPARE_HUB, Commands.waitUntil(() -> RobotContainer.getSwerve().atGoal()).andThen(autoVelocity(false)));
-        machine.addStateCommand(PREPARE_DELIVERY, Commands.waitUntil(() -> RobotContainer.getSwerve().atGoal()).andThen(autoVelocity(true)));
-        machine.addStateCommand(HUB, autoVelocity(false));
-        machine.addStateCommand(DELIVERY, autoVelocity(true));
-
-        machine.addStateEnd(PREPARE_HUB, RobotState::isShootReady, HUB);
-        machine.addStateEnd(PREPARE_DELIVERY, RobotState::isShootReady, DELIVERY);
-    }
+    
 }

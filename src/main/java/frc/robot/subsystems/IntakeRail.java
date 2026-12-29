@@ -2,11 +2,10 @@ package frc.robot.subsystems;
 
 import static edu.wpi.first.units.Units.Seconds;
 import frc.robot.States;
-import frc.lib.NinjasLib.statemachine.StateMachineBase;
+import frc.lib.NinjasLib.statemachine.StateSubsystem;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.lib.NinjasLib.commands.LoopCommand;
 import frc.lib.NinjasLib.controllers.Controller;
 import frc.lib.NinjasLib.controllers.ControllerIOInputsAutoLogged;
@@ -18,7 +17,7 @@ import org.littletonrobotics.junction.Logger;
 
 import static frc.robot.States.*;
 
-public class IntakeRail extends SubsystemBase implements StateSubsystem {
+public class IntakeRail extends StateSubsystem<States> {
     private IO.All<ControllerIOInputsAutoLogged> io;
     private final ControllerIOInputsAutoLogged inputs = new ControllerIOInputsAutoLogged();
     private boolean enabled;
@@ -35,6 +34,25 @@ public class IntakeRail extends SubsystemBase implements StateSubsystem {
 
             io.setup();
         }
+
+        addStateCommand(RESET, home());
+        addAtState(RESET, this::isHomed);
+        // Keep pushing into the switch a bit after it clicks
+        addStateEnd(RESET, Seconds.of(0.2), INTAKE);
+
+        addStateCommand(CLOSED, close());
+        addAtState(CLOSED, this::isClosed);
+
+        addStateCommand(IDLE, open());
+        addStateCommand(INTAKE, open());
+        addStateCommand(UNJAM, open());
+
+        addStateCommand(PREPARE_HUB, pumpOnRequest());
+        addStateCommand(PREPARE_DELIVERY, pumpOnRequest());
+        addStateCommand(HUB, pumpWhileShooting());
+        addStateCommand(DELIVERY, pumpWhileShooting());
+        addStateCommand(UNJAM_HUB, softPump());
+        addStateCommand(UNJAM_DELIVERY, softPump());
     }
 
     @Override
@@ -163,33 +181,6 @@ public class IntakeRail extends SubsystemBase implements StateSubsystem {
 
     public Command stopCmd() {
         return Commands.runOnce(this::stop);
-    }
-
-    @Override
-    public void defineStates(StateMachineBase<States> machine) {
-        machine.addStateCommand(RESET, home());
-        machine.addAtState(RESET, this::isHomed);
-        // Keep pushing into the switch a bit after it clicks
-        machine.addStateEnd(RESET, Seconds.of(0.2), INTAKE);
-
-        machine.addStateCommand(DEPLOY, deploy());
-        machine.addStateEnd(DEPLOY, this::isOpen, INTAKE);
-
-        machine.addStateCommand(CLOSED, close());
-        machine.addAtState(CLOSED, this::isClosed);
-
-        machine.addStateCommand(IDLE, open());
-        machine.addStateCommand(INTAKE, open());
-        machine.addStateCommand(SNAP_ANGLE, open());
-        machine.addStateCommand(UNJAM, open());
-        machine.addStateCommand(REVERSE_BALLS, open());
-
-        machine.addStateCommand(PREPARE_HUB, pumpOnRequest());
-        machine.addStateCommand(PREPARE_DELIVERY, pumpOnRequest());
-        machine.addStateCommand(HUB, pumpWhileShooting());
-        machine.addStateCommand(DELIVERY, pumpWhileShooting());
-        machine.addStateCommand(UNJAM_HUB, softPump());
-        machine.addStateCommand(UNJAM_DELIVERY, softPump());
     }
 
     /** Hard pump the next time the current state allows it */

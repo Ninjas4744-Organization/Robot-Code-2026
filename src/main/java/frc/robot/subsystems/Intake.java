@@ -1,10 +1,9 @@
 package frc.robot.subsystems;
 
 import frc.robot.States;
-import frc.lib.NinjasLib.statemachine.StateMachineBase;
+import frc.lib.NinjasLib.statemachine.StateSubsystem;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.lib.NinjasLib.controllers.Controller;
 import frc.lib.NinjasLib.controllers.ControllerIOInputsAutoLogged;
 import frc.lib.NinjasLib.subsystem.IO;
@@ -15,7 +14,7 @@ import org.littletonrobotics.junction.Logger;
 
 import static frc.robot.States.*;
 
-public class Intake extends SubsystemBase implements StateSubsystem {
+public class Intake extends StateSubsystem<States> {
     private IO.All<ControllerIOInputsAutoLogged> io;
     private final ControllerIOInputsAutoLogged inputs = new ControllerIOInputsAutoLogged();
     private boolean enabled;
@@ -34,6 +33,19 @@ public class Intake extends SubsystemBase implements StateSubsystem {
                 this.io = new IO.All<>(){};
             io.setup();
         }
+
+        addStateCommand(IDLE, stopCmd());
+
+        addStateCommand(RESET, collect());
+        addStateCommand(INTAKE, collect());
+        addStateCommand(CLOSED, collect());
+        addStateCommand(PREPARE_HUB, collect());
+        addStateCommand(HUB, collect());
+        addStateCommand(UNJAM_HUB, collect());
+        addStateCommand(PREPARE_DELIVERY, collect());
+        addStateCommand(DELIVERY, collect());
+        addStateCommand(UNJAM_DELIVERY, collect());
+        addStateCommand(UNJAM, collect());
     }
 
     @Override
@@ -92,24 +104,5 @@ public class Intake extends SubsystemBase implements StateSubsystem {
 
     public Command stopCmd() {
         return Commands.runOnce(this::stop);
-    }
-
-    @Override
-    public void defineStates(StateMachineBase<States> machine) {
-        machine.addStateCommand(IDLE, stopCmd());
-
-        machine.addStateCommand(RESET, collect());
-        machine.addStateCommand(DEPLOY, collect());
-        machine.addStateCommand(INTAKE, collect());
-        machine.addStateCommand(CLOSED, collect());
-        machine.addStateCommand(SNAP_ANGLE, collect());
-        machine.addStateCommand(PREPARE_HUB, collect());
-        machine.addStateCommand(HUB, collect());
-        machine.addStateCommand(UNJAM_HUB, collect());
-        machine.addStateCommand(PREPARE_DELIVERY, collect());
-        machine.addStateCommand(DELIVERY, collect());
-        machine.addStateCommand(UNJAM_DELIVERY, collect());
-        machine.addStateCommand(UNJAM, collect());
-        machine.addStateCommand(REVERSE_BALLS, collect());
     }
 }

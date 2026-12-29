@@ -2,11 +2,10 @@ package frc.robot.subsystems;
 
 import static edu.wpi.first.units.Units.Seconds;
 import frc.robot.States;
-import frc.lib.NinjasLib.statemachine.StateMachineBase;
+import frc.lib.NinjasLib.statemachine.StateSubsystem;
 import frc.robot.constants.PositionsConstants;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.lib.NinjasLib.controllers.Controller;
 import frc.lib.NinjasLib.controllers.ControllerIOInputsAutoLogged;
 import frc.lib.NinjasLib.subsystem.IO;
@@ -17,12 +16,11 @@ import org.littletonrobotics.junction.Logger;
 
 import static frc.robot.States.*;
 
-public class Indexer extends SubsystemBase implements
+public class Indexer extends StateSubsystem<States> implements
     ISubsystem.Resettable,
     ISubsystem.VelocityControlled,
     ISubsystem.PercentControlled,
-    ISubsystem.Stoppable,
-        StateSubsystem
+    ISubsystem.Stoppable
 {
     private IO.All<ControllerIOInputsAutoLogged> io;
     private final ControllerIOInputsAutoLogged inputs = new ControllerIOInputsAutoLogged();
@@ -37,6 +35,28 @@ public class Indexer extends SubsystemBase implements
                 this.io = new IO.All<>(){};
             io.setup();
         }
+
+        addStateCommand(RESET, stopCmd());
+        addStateCommand(IDLE, stopCmd());
+        addStateCommand(INTAKE, stopCmd());
+        addStateCommand(CLOSED, stopCmd());
+        addStateCommand(PREPARE_HUB, stopCmd());
+        addStateCommand(PREPARE_DELIVERY, stopCmd());
+
+        addStateCommand(HUB, setVelocityCmd(PositionsConstants.Indexer.kIndex.get()));
+        addStateCommand(DELIVERY, setVelocityCmd(PositionsConstants.Indexer.kIndex.get()));
+
+        addStateCommand(UNJAM, setVelocityCmd(PositionsConstants.Indexer.kIndexBack.get()));
+        addStateCommand(UNJAM_HUB, setVelocityCmd(PositionsConstants.Indexer.kIndexBack.get()));
+        addStateCommand(UNJAM_DELIVERY, setVelocityCmd(PositionsConstants.Indexer.kIndexBack.get()));
+
+        addAtState(UNJAM, this::isReversed);
+        addAtState(UNJAM_HUB, this::isReversed);
+        addAtState(UNJAM_DELIVERY, this::isReversed);
+
+        addStateEnd(UNJAM, Seconds.of(0.5), INTAKE);
+        addStateEnd(UNJAM_HUB, Seconds.of(0.5), HUB);
+        addStateEnd(UNJAM_DELIVERY, Seconds.of(0.5), DELIVERY);
     }
 
     @Override
@@ -98,34 +118,6 @@ public class Indexer extends SubsystemBase implements
     @Override
     public double getOutput() {
         return enabled ? inputs.Output : 0;
-    }
-
-    @Override
-    public void defineStates(StateMachineBase<States> machine) {
-        machine.addStateCommand(RESET, stopCmd());
-        machine.addStateCommand(DEPLOY, stopCmd());
-        machine.addStateCommand(IDLE, stopCmd());
-        machine.addStateCommand(INTAKE, stopCmd());
-        machine.addStateCommand(CLOSED, stopCmd());
-        machine.addStateCommand(SNAP_ANGLE, stopCmd());
-        machine.addStateCommand(PREPARE_HUB, stopCmd());
-        machine.addStateCommand(PREPARE_DELIVERY, stopCmd());
-
-        machine.addStateCommand(HUB, setVelocityCmd(PositionsConstants.Indexer.kIndex.get()));
-        machine.addStateCommand(DELIVERY, setVelocityCmd(PositionsConstants.Indexer.kIndex.get()));
-
-        machine.addStateCommand(UNJAM, setVelocityCmd(PositionsConstants.Indexer.kIndexBack.get()));
-        machine.addStateCommand(UNJAM_HUB, setVelocityCmd(PositionsConstants.Indexer.kIndexBack.get()));
-        machine.addStateCommand(UNJAM_DELIVERY, setVelocityCmd(PositionsConstants.Indexer.kIndexBack.get()));
-        machine.addStateCommand(REVERSE_BALLS, setVelocityCmd(PositionsConstants.Indexer.kIndexBack.get()));
-
-        machine.addAtState(UNJAM, this::isReversed);
-        machine.addAtState(UNJAM_HUB, this::isReversed);
-        machine.addAtState(UNJAM_DELIVERY, this::isReversed);
-
-        machine.addStateEnd(UNJAM, Seconds.of(0.5), INTAKE);
-        machine.addStateEnd(UNJAM_HUB, Seconds.of(0.5), HUB);
-        machine.addStateEnd(UNJAM_DELIVERY, Seconds.of(0.5), DELIVERY);
     }
 
     private boolean isReversed() {

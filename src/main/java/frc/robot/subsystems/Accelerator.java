@@ -2,12 +2,11 @@ package frc.robot.subsystems;
 
 import frc.lib.NinjasLib.commands.StateEndCommand;
 import frc.robot.States;
-import frc.lib.NinjasLib.statemachine.StateMachineBase;
+import frc.lib.NinjasLib.statemachine.StateSubsystem;
 import frc.robot.constants.PositionsConstants;
 import frc.robot.RobotContainer;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.lib.NinjasLib.controllers.Controller;
 import frc.lib.NinjasLib.controllers.ControllerIOInputsAutoLogged;
 import frc.lib.NinjasLib.subsystem.IO;
@@ -18,12 +17,11 @@ import org.littletonrobotics.junction.Logger;
 
 import static frc.robot.States.*;
 
-public class Accelerator extends SubsystemBase implements
+public class Accelerator extends StateSubsystem<States> implements
         ISubsystem.Resettable,
         ISubsystem.VelocityControlled,
         ISubsystem.GoalOriented<Double>,
-        ISubsystem.Stoppable,
-        StateSubsystem
+        ISubsystem.Stoppable
 {
     private IO.All<ControllerIOInputsAutoLogged> io;
     private final ControllerIOInputsAutoLogged inputs = new ControllerIOInputsAutoLogged();
@@ -40,6 +38,23 @@ public class Accelerator extends SubsystemBase implements
                 this.io = new IO.All<>(){};
             io.setup();
         }
+
+        addStateCommand(RESET, stopCmd());
+        addStateCommand(IDLE, stopCmd());
+        addStateCommand(INTAKE, stopCmd());
+        addStateCommand(CLOSED, stopCmd());
+        addStateCommand(UNJAM, stopCmd());
+        addStateCommand(UNJAM_HUB, stopCmd());
+        addStateCommand(UNJAM_DELIVERY, stopCmd());
+
+        addStateCommand(PREPARE_HUB, Commands.waitUntil(() -> RobotContainer.getSwerve().atGoal()).andThen(accelerate()));
+        addStateCommand(PREPARE_DELIVERY, Commands.waitUntil(() -> RobotContainer.getSwerve().atGoal()).andThen(accelerate()));
+        addStateCommand(HUB, accelerate());
+        addStateCommand(DELIVERY, accelerate());
+
+        // A current spike means a jam
+        addStateEnd(HUB, () -> getCurrent() > kJamCurrent, UNJAM_HUB);
+        addStateEnd(DELIVERY, () -> getCurrent() > kJamCurrent, UNJAM_DELIVERY);
     }
 
     @Override
@@ -117,34 +132,6 @@ public class Accelerator extends SubsystemBase implements
 
     public double getCurrent() {
         return inputs.StatorCurrent;
-    }
-
-    @Override
-    public void defineStates(StateMachineBase<States> machine) {
-        machine.addStateCommand(RESET, stopCmd());
-        machine.addStateCommand(DEPLOY, stopCmd());
-        machine.addStateCommand(IDLE, stopCmd());
-        machine.addStateCommand(INTAKE, stopCmd());
-        machine.addStateCommand(CLOSED, stopCmd());
-        machine.addStateCommand(SNAP_ANGLE, stopCmd());
-        machine.addStateCommand(UNJAM, stopCmd());
-        machine.addStateCommand(UNJAM_HUB, stopCmd());
-        machine.addStateCommand(UNJAM_DELIVERY, stopCmd());
-        machine.addStateCommand(REVERSE_BALLS, stopCmd());
-
-        machine.addStateCommand(PREPARE_HUB, Commands.waitUntil(() -> RobotContainer.getSwerve().atGoal()).andThen(accelerate()));
-        machine.addStateCommand(PREPARE_DELIVERY, Commands.waitUntil(() -> RobotContainer.getSwerve().atGoal()).andThen(accelerate()));
-        machine.addStateCommand(HUB, accelerate());
-        machine.addStateCommand(DELIVERY, accelerate());
-
-        // A current spike means a jam
-        machine.addStateEnd(HUB, () -> getCurrent() > kJamCurrent, UNJAM_HUB);
-        machine.addStateEnd(DELIVERY, () -> getCurrent() > kJamCurrent, UNJAM_DELIVERY);
-
-        machine.addStateEnd(REVERSE_BALLS, new StateEndCommand(
-            Commands.waitUntil(() -> getVelocity() < 30),
-            Commands.waitSeconds(1)
-        ), INTAKE);
     }
 
     private Command accelerate() {

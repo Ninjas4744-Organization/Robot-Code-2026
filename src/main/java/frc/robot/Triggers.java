@@ -1,5 +1,6 @@
 package frc.robot;
 
+import frc.lib.NinjasLib.statemachine.StateMachine;
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj2.command.Command;
@@ -41,9 +42,7 @@ public class Triggers {
                 RobotContainer.shoot(RobotState.getShootingMode());
         })));
 
-        driverController.R3().onTrue(notTest(Commands.runOnce(() ->
-            RobotContainer.getStateMachine().changeState(States.SNAP_ANGLE)
-        )));
+      
 
         driverController.cross().onTrue(notTest(Commands.runOnce(() -> RobotState.setShootingMode(ShootingMode.HUB))));
         driverController.square().onTrue(notTest(Commands.runOnce(() -> RobotState.setShootingMode(ShootingMode.DELIVERY))));
@@ -61,10 +60,10 @@ public class Triggers {
             () -> RobotContainer.getIntakeRail().setPercent(0.5),
             () -> RobotContainer.getIntakeRail().setPercent(0)
         )));
-        operatorController.cross().onTrue(notTest(Commands.runOnce(() -> RobotContainer.getStateMachine().changeStateForce(States.CLOSED))));
+        operatorController.cross().onTrue(notTest(Commands.runOnce(() -> StateMachine.changeStateForce(States.CLOSED))));
 
-        operatorController.R1().onTrue(notTest(Commands.runOnce(() -> RobotContainer.getStateMachine().changeState(States.INTAKE))));
-        operatorController.L1().onTrue(notTest(Commands.runOnce(() -> RobotContainer.getStateMachine().changeState(States.IDLE))));
+        operatorController.R1().onTrue(notTest(Commands.runOnce(() -> StateMachine.changeState(States.INTAKE))));
+        operatorController.L1().onTrue(notTest(Commands.runOnce(() -> StateMachine.changeState(States.IDLE))));
 
         operatorController.povRight().onTrue(notTest(Commands.runOnce(() -> RobotContainer.resetStatemachines(true))));
 

@@ -4,6 +4,7 @@
 
 package frc.robot;
 
+import frc.lib.NinjasLib.statemachine.StateMachine;
 import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;
@@ -138,7 +139,7 @@ public class Robot extends LoggedRobot {
         Swerve.getInstance().setMaxSkidAcceleration(SubsystemConstants.kSwerve.limits.maxSkidAcceleration);
         Swerve.getInstance().setMaxForwardAcceleration(SubsystemConstants.kSwerve.limits.maxForwardAcceleration);
 
-        RobotContainer.getStateMachine().assumeState(States.UNKNOWN);
+        StateMachine.assumeState(States.UNKNOWN);
 
         RobotContainer.getSwerve().reset();
         RobotContainer.getShooter().stop();

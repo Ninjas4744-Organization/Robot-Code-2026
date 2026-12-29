@@ -1,14 +1,13 @@
 package frc.robot.subsystems;
 
 import frc.robot.States;
-import frc.lib.NinjasLib.statemachine.StateMachineBase;
+import frc.lib.NinjasLib.statemachine.StateSubsystem;
 import edu.wpi.first.math.MathUtil;
 import edu.wpi.first.math.geometry.*;
 import edu.wpi.first.math.kinematics.ChassisSpeeds;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.SubsystemBase;
 import frc.lib.NinjasLib.DerivativeCalculator2d;
 import frc.lib.NinjasLib.swerve.Swerve;
 import frc.lib.NinjasLib.swerve.SwerveController;
@@ -25,7 +24,7 @@ import java.util.function.DoubleSupplier;
 
 import static frc.robot.States.*;
 
-public class SwerveSubsystem extends SubsystemBase implements StateSubsystem {
+public class SwerveSubsystem extends StateSubsystem<States> {
     private DoubleSupplier driverLeftX, driverLeftY, driverRightX, driverRightY;
     private SwerveSpeeds autoInput;
     private Pose2d target = new Pose2d();
@@ -49,6 +48,20 @@ public class SwerveSubsystem extends SubsystemBase implements StateSubsystem {
         } else if (enabledMinimum) {
             Swerve.setInstance(new Swerve(SubsystemConstants.kSwerve));
         }
+
+        addStateCommand(RESET, drive());
+        addStateCommand(IDLE, drive());
+        addStateCommand(INTAKE, drive());
+        addStateCommand(CLOSED, drive());
+        addStateCommand(UNJAM, drive());
+
+        addStateCommand(PREPARE_HUB, lookHub());
+        addStateCommand(HUB, lookHub());
+        addStateCommand(UNJAM_HUB, lookHub());
+
+        addStateCommand(PREPARE_DELIVERY, delivery());
+        addStateCommand(DELIVERY, delivery());
+        addStateCommand(UNJAM_DELIVERY, delivery());
     }
 
     /** Driver control, or path following in auto */
@@ -298,27 +311,5 @@ public class SwerveSubsystem extends SubsystemBase implements StateSubsystem {
         Logger.recordOutput("SwerveSubsystem/Target", target);
         Logger.recordOutput("SwerveSubsystem/Delivery Target", PositionsConstants.Swerve.Delivery.getDeliveryTarget());
         Logger.recordOutput("SwerveSubsystem/At Goal", atGoal());
-    }
-
-    @Override
-    public void defineStates(StateMachineBase<States> machine) {
-        machine.addStateCommand(RESET, drive());
-        machine.addStateCommand(DEPLOY, drive());
-        machine.addStateCommand(IDLE, drive());
-        machine.addStateCommand(INTAKE, drive());
-        machine.addStateCommand(CLOSED, drive());
-        machine.addStateCommand(UNJAM, drive());
-        machine.addStateCommand(REVERSE_BALLS, drive());
-
-        machine.addStateCommand(SNAP_ANGLE, snapAngle());
-        machine.addStateEnd(SNAP_ANGLE, this::atGoal, INTAKE);
-
-        machine.addStateCommand(PREPARE_HUB, lookHub());
-        machine.addStateCommand(HUB, lookHub());
-        machine.addStateCommand(UNJAM_HUB, lookHub());
-
-        machine.addStateCommand(PREPARE_DELIVERY, delivery());
-        machine.addStateCommand(DELIVERY, delivery());
-        machine.addStateCommand(UNJAM_DELIVERY, delivery());
     }
 }

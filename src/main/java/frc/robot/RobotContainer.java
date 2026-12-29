@@ -1,5 +1,6 @@
 package frc.robot;
 
+import java.util.List;
 import com.pathplanner.lib.auto.AutoBuilder;
 import com.pathplanner.lib.auto.NamedCommands;
 import edu.wpi.first.math.geometry.Pose2d;
@@ -14,7 +15,7 @@ import frc.lib.NinjasLib.loggedcontroller.LoggedCommandController;
 import frc.lib.NinjasLib.loggedcontroller.LoggedCommandControllerIO;
 import frc.lib.NinjasLib.loggedcontroller.LoggedCommandControllerIOPS5;
 import frc.lib.NinjasLib.statemachine.RobotStateBase;
-import frc.lib.NinjasLib.statemachine.StateMachineBase;
+import frc.lib.NinjasLib.statemachine.StateMachine;
 import frc.lib.NinjasLib.swerve.Swerve;
 import frc.lib.NinjasLib.swerve.SwerveSpeeds;
 import frc.robot.constants.GeneralConstants;
@@ -23,7 +24,6 @@ import frc.robot.subsystems.*;
 import org.littletonrobotics.junction.Logger;
 import org.littletonrobotics.junction.networktables.LoggedDashboardChooser;
 
-import java.util.List;
 
 import static frc.robot.States.*;
 
@@ -35,7 +35,6 @@ public class RobotContainer {
     private static Indexer indexer;
     private static Shooter shooter;
     private static Accelerator accelerator;
-    private static StateMachineBase<States> stateMachine;
 
     private LoggedCommandController driverController;
     private LoggedCommandController operatorController;
@@ -64,7 +63,8 @@ public class RobotContainer {
         shooter = new Shooter(true);
         accelerator = new Accelerator(true);
 
-        createStateMachine();
+        defineEdges();
+        StateMachine.printGraph();
 
         configureAuto();
         Triggers.setControllers(driverController, operatorController);
@@ -86,48 +86,32 @@ public class RobotContainer {
     public static Indexer getIndexer() { return indexer; }
     public static Shooter getShooter() { return shooter; }
     public static Accelerator getAccelerator() { return accelerator; }
-    public static StateMachineBase<States> getStateMachine() { return stateMachine; }
-
-    private static void createStateMachine() {
-        stateMachine = new StateMachineBase<>(States.class);
-        stateMachine.setName("Robot");
-        defineEdges();
-        List.<StateSubsystem>of(swerveSubsystem, intake, intakeRail, indexer, shooter, accelerator)
-            .forEach(subsystem -> subsystem.defineStates(stateMachine));
-        stateMachine.printGraph();
-    }
 
     /** Which states can follow which. What happens in them is in the subsystems. */
     private static void defineEdges() {
-        stateMachine.addEdge(UNKNOWN, List.of(RESET, DEPLOY));
-        stateMachine.addEdge(RESET, INTAKE);
-        stateMachine.addEdge(DEPLOY, List.of(INTAKE, IDLE));
+        // Both directions
+        StateMachine.addBiEdge(INTAKE, List.of(IDLE, PREPARE_HUB, PREPARE_DELIVERY, UNJAM));
+        StateMachine.addBiEdge(CLOSED, List.of(IDLE, INTAKE));
+        StateMachine.addBiEdge(HUB, UNJAM_HUB);
+        StateMachine.addBiEdge(DELIVERY, UNJAM_DELIVERY);
 
-        stateMachine.addEdge(IDLE, INTAKE);
-        stateMachine.addEdge(INTAKE, IDLE);
-        stateMachine.addEdge(INTAKE, SNAP_ANGLE);
-        stateMachine.addEdge(SNAP_ANGLE, INTAKE);
+        // Startup
+        StateMachine.addEdge(UNKNOWN, RESET);
+        StateMachine.addEdge(RESET, INTAKE);
 
-        stateMachine.addEdge(List.of(IDLE, INTAKE, DEPLOY, SNAP_ANGLE, PREPARE_HUB, HUB, UNJAM_HUB,
-            PREPARE_DELIVERY, DELIVERY, UNJAM_DELIVERY, UNJAM, REVERSE_BALLS), CLOSED);
-        stateMachine.addEdge(CLOSED, List.of(INTAKE, IDLE));
-
-        stateMachine.addEdge(List.of(IDLE, INTAKE, CLOSED, DEPLOY, REVERSE_BALLS), List.of(PREPARE_HUB, PREPARE_DELIVERY));
-        stateMachine.addEdge(PREPARE_HUB, HUB);
-        stateMachine.addEdge(PREPARE_DELIVERY, DELIVERY);
-        stateMachine.addEdge(List.of(PREPARE_HUB, PREPARE_DELIVERY, UNJAM_HUB, UNJAM_DELIVERY, UNJAM, REVERSE_BALLS), INTAKE);
-
-        stateMachine.addEdge(HUB, List.of(UNJAM_HUB, REVERSE_BALLS));
-        stateMachine.addEdge(UNJAM_HUB, HUB);
-        stateMachine.addEdge(DELIVERY, List.of(UNJAM_DELIVERY, REVERSE_BALLS));
-        stateMachine.addEdge(UNJAM_DELIVERY, DELIVERY);
-
-        stateMachine.addEdge(List.of(IDLE, INTAKE, CLOSED, DEPLOY, PREPARE_HUB, PREPARE_DELIVERY), UNJAM);
+        // One direction
+        StateMachine.addEdge(List.of(PREPARE_HUB, HUB, UNJAM_HUB,
+            PREPARE_DELIVERY, DELIVERY, UNJAM_DELIVERY, UNJAM), CLOSED);
+        StateMachine.addEdge(List.of(IDLE, CLOSED), List.of(PREPARE_HUB, PREPARE_DELIVERY));
+        StateMachine.addEdge(PREPARE_HUB, HUB);
+        StateMachine.addEdge(PREPARE_DELIVERY, DELIVERY);
+        StateMachine.addEdge(List.of(UNJAM_HUB, UNJAM_DELIVERY), INTAKE);
+        StateMachine.addEdge(List.of(IDLE, CLOSED, PREPARE_HUB, PREPARE_DELIVERY), UNJAM);
     }
 
     /** The state the robot is in, or on its way to. */
     private static States heading() {
-        return stateMachine.isTransitioning() ? stateMachine.getTargetState() : stateMachine.getCurrentState();
+        return StateMachine.isTransitioning() ? StateMachine.getTargetState() : StateMachine.getCurrentState();
     }
 
     public static boolean isShooting() {
@@ -136,7 +120,7 @@ public class RobotContainer {
     }
 
     public static boolean isFeeding() {
-        return stateMachine.isInStates(HUB, DELIVERY);
+        return StateMachine.isInStates(HUB, DELIVERY);
     }
 
     /** Start shooting according to the shooting mode. */
@@ -144,7 +128,7 @@ public class RobotContainer {
         if (!isShooting())
             intakeRail.clearPumpRequest();
 
-        stateMachine.changeStateForce(mode == ShootingMode.HUB ? PREPARE_HUB : PREPARE_DELIVERY);
+        StateMachine.changeStateForce(mode == ShootingMode.HUB ? PREPARE_HUB : PREPARE_DELIVERY);
     }
 
     /** Hard pump the intake rail, while preparing or shooting. */
@@ -155,22 +139,22 @@ public class RobotContainer {
 
     /** Shoot without waiting for the shooter to be ready. */
     public static void shootNow() {
-        if (stateMachine.getCurrentState() == PREPARE_HUB)
-            stateMachine.changeState(HUB);
-        else if (stateMachine.getCurrentState() == PREPARE_DELIVERY)
-            stateMachine.changeState(DELIVERY);
+        if (StateMachine.getCurrentState() == PREPARE_HUB)
+            StateMachine.changeState(HUB);
+        else if (StateMachine.getCurrentState() == PREPARE_DELIVERY)
+            StateMachine.changeState(DELIVERY);
     }
 
     public static void stopShooting() {
         States heading = heading();
-        stateMachine.changeStateForce(heading == HUB || heading == DELIVERY ? REVERSE_BALLS : INTAKE);
+        StateMachine.changeStateForce(heading == HUB || heading == DELIVERY ? States.CLOSED : INTAKE);
     }
 
     public static void unjam() {
         switch (heading()) {
-            case HUB -> stateMachine.changeState(UNJAM_HUB);
-            case DELIVERY -> stateMachine.changeState(UNJAM_DELIVERY);
-            default -> stateMachine.changeState(UNJAM);
+            case HUB -> StateMachine.changeState(UNJAM_HUB);
+            case DELIVERY -> StateMachine.changeState(UNJAM_DELIVERY);
+            default -> StateMachine.changeState(UNJAM);
         }
     }
 
@@ -217,11 +201,6 @@ public class RobotContainer {
         logField.getObject("Target").setPose(new Pose2d(ShootCalculator.getShootParams().virtualTarget(), Rotation2d.kZero));
         SmartDashboard.putData("Field", logField);
 
-//        if ((DriverStation.isAutonomousEnabled() && (RobotController.getFPGATime() - Robot.autoStartTime) / 1000000.0 > 19.5)
-//            || (DriverStation.isTeleopEnabled() && (RobotController.getFPGATime() - Robot.teleopStartTime) / 1000000.0 > 139.5)) {
-//            shootMachine.changeStateForce(ShootMachine.ShootState.IDLE);
-//            intake.changeStateForce(Intake.IntakeStates.IDLE);
-//        }
 
         if(GeneralConstants.kRobotMode.isSim()) {
             Simulation.periodic();
@@ -259,9 +238,7 @@ public class RobotContainer {
 
     public static void resetStatemachines(boolean resetIntakeRail) {
         intakeRail.clearPumpRequest();
-        stateMachine.assumeState(UNKNOWN);
-        stateMachine.changeStateForce(resetIntakeRail ? RESET : DEPLOY);
-
+        StateMachine.assumeState(UNKNOWN);
         swerveSubsystem.reset();
     }
 }
