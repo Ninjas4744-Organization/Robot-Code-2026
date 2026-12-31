@@ -237,7 +237,7 @@ public class RobotContainer {
 
     public static void resetStatemachines(boolean resetIntakeRail) {
         intakeRail.clearPumpRequest();
-        StateMachine.assumeState(UNKNOWN);
+        StateMachine.assumeState(IDLE);
         swerveSubsystem.reset();
     }
 }
