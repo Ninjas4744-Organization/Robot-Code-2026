@@ -47,8 +47,8 @@ public class Accelerator extends StateSubsystem<States> implements
         addStateCommand(UNJAM_HUB, stopCmd());
         addStateCommand(UNJAM_DELIVERY, stopCmd());
 
-        addStateCommand(PREPARE_HUB, Commands.waitUntil(() -> RobotContainer.getSwerve().atGoal()).andThen(accelerate()));
-        addStateCommand(PREPARE_DELIVERY, Commands.waitUntil(() -> RobotContainer.getSwerve().atGoal()).andThen(accelerate()));
+        addStateCommand(PREPARE_HUB, accelerate());
+        addStateCommand(PREPARE_DELIVERY, accelerate());
         addStateCommand(HUB, accelerate());
         addStateCommand(DELIVERY, accelerate());
 

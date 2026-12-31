@@ -15,7 +15,6 @@ import frc.lib.NinjasLib.loggedcontroller.LoggedCommandController;
 import frc.lib.NinjasLib.loggedcontroller.LoggedCommandControllerIO;
 import frc.lib.NinjasLib.loggedcontroller.LoggedCommandControllerIOPS5;
 import frc.lib.NinjasLib.statemachine.RobotStateBase;
-import frc.lib.NinjasLib.statemachine.StateMachine;
 import frc.lib.NinjasLib.swerve.Swerve;
 import frc.lib.NinjasLib.swerve.SwerveSpeeds;
 import frc.robot.constants.GeneralConstants;
@@ -70,7 +69,6 @@ public class RobotContainer {
         Triggers.setControllers(driverController, operatorController);
         Triggers.configureBindings();
         Triggers.configureTestBindings();
-        Triggers.configureTriggers();
 
         if (GeneralConstants.kRobotMode.isSim()) {
             Simulation.setup();
@@ -105,8 +103,8 @@ public class RobotContainer {
         StateMachine.addEdge(List.of(IDLE, CLOSED), List.of(PREPARE_HUB, PREPARE_DELIVERY));
         StateMachine.addEdge(PREPARE_HUB, HUB);
         StateMachine.addEdge(PREPARE_DELIVERY, DELIVERY);
-        StateMachine.addEdge(List.of(UNJAM_HUB, UNJAM_DELIVERY), INTAKE);
-        StateMachine.addEdge(List.of(IDLE, CLOSED, PREPARE_HUB, PREPARE_DELIVERY), UNJAM);
+        StateMachine.addEdge(List.of(UNJAM_HUB, UNJAM_DELIVERY), IDLE);
+        
     }
 
     /** The state the robot is in, or on its way to. */
@@ -139,6 +137,7 @@ public class RobotContainer {
 
     /** Shoot without waiting for the shooter to be ready. */
     public static void shootNow() {
+        
         if (StateMachine.getCurrentState() == PREPARE_HUB)
             StateMachine.changeState(HUB);
         else if (StateMachine.getCurrentState() == PREPARE_DELIVERY)

@@ -34,18 +34,9 @@ public class Intake extends StateSubsystem<States> {
             io.setup();
         }
 
-        addStateCommand(IDLE, stopCmd());
+        addStateCommand(IDLE, collect());
 
-        addStateCommand(RESET, collect());
-        addStateCommand(INTAKE, collect());
-        addStateCommand(CLOSED, collect());
-        addStateCommand(PREPARE_HUB, collect());
-        addStateCommand(HUB, collect());
-        addStateCommand(UNJAM_HUB, collect());
-        addStateCommand(PREPARE_DELIVERY, collect());
-        addStateCommand(DELIVERY, collect());
-        addStateCommand(UNJAM_DELIVERY, collect());
-        addStateCommand(UNJAM, collect());
+        
     }
 
     @Override

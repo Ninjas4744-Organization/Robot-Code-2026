@@ -1,77 +1,34 @@
 package frc.robot;
 
-import frc.lib.NinjasLib.statemachine.StateMachine;
+import java.lang.Thread.State;
+
 import edu.wpi.first.math.geometry.Rotation2d;
 import edu.wpi.first.wpilibj.DriverStation;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.Commands;
-import edu.wpi.first.wpilibj2.command.button.Trigger;
 import frc.lib.NinjasLib.loggedcontroller.LoggedCommandController;
-import frc.robot.constants.FieldConstants;
 import frc.robot.constants.PositionsConstants;
 
 public class Triggers {
     private static LoggedCommandController driverController;
-    private static LoggedCommandController operatorController;
     
     public static void setControllers(LoggedCommandController driverController, LoggedCommandController operatorController) {
         Triggers.driverController = driverController;
-        Triggers.operatorController = operatorController;
     }
 
-    public static void configureTriggers() {
-        new Trigger(() -> FieldConstants.atAllianceZone() && RobotContainer.getVision().isResettedPose() && DriverStation.isTeleopEnabled()).onTrue(Commands.runOnce(() -> {
-            RobotState.setShootingMode(ShootingMode.HUB);
-        }));
-
-        new Trigger(() -> FieldConstants.atNeutralZone() && RobotContainer.getVision().isResettedPose() && DriverStation.isTeleopEnabled()).onTrue(Commands.runOnce(() -> {
-            RobotState.setShootingMode(ShootingMode.DELIVERY);
-        }));
-    }
+   
 
     public static void configureBindings() {
-        driverController.L1().onTrue(notTest(Commands.runOnce(() -> {
-            RobotContainer.getSwerve().stop();
-            RobotContainer.stopShooting();
-        })));
+        driverController.L1().onTrue(StateMachine.changeStateCommand(States.IDLE));
 
-        driverController.R2().onTrue(notTest(Commands.runOnce(() -> {
-            if (RobotContainer.isShooting())
-                RobotContainer.requestPump();
-            else
-                RobotContainer.shoot(RobotState.getShootingMode());
-        })));
-
-      
-
-        driverController.cross().onTrue(notTest(Commands.runOnce(() -> RobotState.setShootingMode(ShootingMode.HUB))));
-        driverController.square().onTrue(notTest(Commands.runOnce(() -> RobotState.setShootingMode(ShootingMode.DELIVERY))));
-
+        driverController.L2().onTrue(StateMachine.changeStateCommand(States.PREPARE_DELIVERY));
+        driverController.R2().onTrue(StateMachine.changeStateCommand(States.PREPARE_HUB));
+        driverController.square().onTrue(StateMachine.changeStateCommand(States.UNJAM_DELIVERY));
         driverController.povDown().onTrue(Commands.runOnce(() -> RobotState.get().resetGyro(RobotContainer.getVision().getMegaTag1Pose() == null ? Rotation2d.kZero : RobotContainer.getVision().getMegaTag1Pose().getRotation())));
         driverController.povLeft().onTrue(Commands.runOnce(() -> RobotState.get().resetGyro(Rotation2d.kZero)));
 
         driverController.povRight().onTrue(notTest(Commands.runOnce(() -> RobotContainer.resetStatemachines(true))));
 
-        driverController.L2().onTrue(notTest(Commands.runOnce(() -> RobotContainer.shootNow())));
-
-
-
-        operatorController.triangle().whileTrue(notTest(Commands.startEnd(
-            () -> RobotContainer.getIntakeRail().setPercent(0.5),
-            () -> RobotContainer.getIntakeRail().setPercent(0)
-        )));
-        operatorController.cross().onTrue(notTest(Commands.runOnce(() -> StateMachine.changeStateForce(States.CLOSED))));
-
-        operatorController.R1().onTrue(notTest(Commands.runOnce(() -> StateMachine.changeState(States.INTAKE))));
-        operatorController.L1().onTrue(notTest(Commands.runOnce(() -> StateMachine.changeState(States.IDLE))));
-
-        operatorController.povRight().onTrue(notTest(Commands.runOnce(() -> RobotContainer.resetStatemachines(true))));
-
-        operatorController.circle().onTrue(notTest(Commands.runOnce(() -> RobotContainer.unjam())));
-
-        operatorController.square().onTrue(notTest(Commands.runOnce(() -> {
-            RobotContainer.getIntakeRail().setEncoder(PositionsConstants.IntakeRail.kOpen.get());
-        })));
     }
 
     private static Command inTest(Command command) {

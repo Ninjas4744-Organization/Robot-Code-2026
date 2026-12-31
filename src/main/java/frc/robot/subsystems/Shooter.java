@@ -47,8 +47,8 @@ public class Shooter extends StateSubsystem<States> implements
         addStateCommand(CLOSED, stopCmd());
 
         // UNJAM states have no command, so the wheel keeps its speed while the indexer backs off
-        addStateCommand(PREPARE_HUB, Commands.waitUntil(() -> RobotContainer.getSwerve().atGoal()).andThen(autoVelocity(false)));
-        addStateCommand(PREPARE_DELIVERY, Commands.waitUntil(() -> RobotContainer.getSwerve().atGoal()).andThen(autoVelocity(true)));
+        addStateCommand(PREPARE_HUB, autoVelocity(false));
+        addStateCommand(PREPARE_DELIVERY, autoVelocity(true));
         addStateCommand(HUB, autoVelocity(false));
         addStateCommand(DELIVERY, autoVelocity(true));
 

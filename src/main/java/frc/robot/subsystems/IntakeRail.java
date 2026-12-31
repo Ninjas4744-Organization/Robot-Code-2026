@@ -45,14 +45,9 @@ public class IntakeRail extends StateSubsystem<States> {
 
         addStateCommand(IDLE, open());
         addStateCommand(INTAKE, open());
-        addStateCommand(UNJAM, open());
 
-        addStateCommand(PREPARE_HUB, pumpOnRequest());
-        addStateCommand(PREPARE_DELIVERY, pumpOnRequest());
-        addStateCommand(HUB, pumpWhileShooting());
-        addStateCommand(DELIVERY, pumpWhileShooting());
-        addStateCommand(UNJAM_HUB, softPump());
-        addStateCommand(UNJAM_DELIVERY, softPump());
+        addStateCommand(UNJAM_HUB, pumpWhileShooting());
+        addStateCommand(UNJAM_DELIVERY, pumpWhileShooting());
     }
 
     @Override

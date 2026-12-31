@@ -4,7 +4,6 @@
 
 package frc.robot;
 
-import frc.lib.NinjasLib.statemachine.StateMachine;
 import edu.wpi.first.wpilibj.RobotController;
 import edu.wpi.first.wpilibj2.command.Command;
 import edu.wpi.first.wpilibj2.command.CommandScheduler;

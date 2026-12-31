@@ -1,6 +1,5 @@
 package frc.robot.subsystems;
 
-import static edu.wpi.first.units.Units.Seconds;
 import frc.robot.States;
 import frc.lib.NinjasLib.statemachine.StateSubsystem;
 import frc.robot.constants.PositionsConstants;
@@ -46,17 +45,6 @@ public class Indexer extends StateSubsystem<States> implements
         addStateCommand(HUB, setVelocityCmd(PositionsConstants.Indexer.kIndex.get()));
         addStateCommand(DELIVERY, setVelocityCmd(PositionsConstants.Indexer.kIndex.get()));
 
-        addStateCommand(UNJAM, setVelocityCmd(PositionsConstants.Indexer.kIndexBack.get()));
-        addStateCommand(UNJAM_HUB, setVelocityCmd(PositionsConstants.Indexer.kIndexBack.get()));
-        addStateCommand(UNJAM_DELIVERY, setVelocityCmd(PositionsConstants.Indexer.kIndexBack.get()));
-
-        addAtState(UNJAM, this::isReversed);
-        addAtState(UNJAM_HUB, this::isReversed);
-        addAtState(UNJAM_DELIVERY, this::isReversed);
-
-        addStateEnd(UNJAM, Seconds.of(0.5), INTAKE);
-        addStateEnd(UNJAM_HUB, Seconds.of(0.5), HUB);
-        addStateEnd(UNJAM_DELIVERY, Seconds.of(0.5), DELIVERY);
     }
 
     @Override
@@ -120,7 +108,4 @@ public class Indexer extends StateSubsystem<States> implements
         return enabled ? inputs.Output : 0;
     }
 
-    private boolean isReversed() {
-        return getVelocity() < 20;
-    }
 }
